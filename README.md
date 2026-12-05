@@ -206,6 +206,12 @@ TCP port 5434. Request and response frames:
 | `0x27` | node system type | `[node]` → u32 BE |
 | `0x3B` | get parameter | `[node][module][instance][para_hi][para_lo]` → u32 BE |
 
+## Documentation
+
+- [Reverse engineering & protocol details](docs/REVERSE-ENGINEERING.md) — how the
+  gecan protocol was reconstructed, data model, addresses, value interpretation and
+  the structure of `para_export.xml`.
+
 ## Development
 
 ```bash
