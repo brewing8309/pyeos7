@@ -2,126 +2,169 @@
 
 The file ships inside the Brunner firmware archive
 (``opt/brunner/parametersets/1/00_EOS7/para_export.xml``) and is NOT bundled
-here. The parser is deliberately schema-tolerant: every element that carries
-module/instance/parameter information (as attributes or child elements, or as
-a dotted ``"3.0.1"`` id) becomes a :class:`ParamDef`.
+here. Structure::
+
+    <gecanNetwork>
+      <node id="23">
+        <module id="3">
+          <instance id="0">
+            <parameter id="1">
+              <name>EOS7_SENSOR_T2</name>          symbol
+              <minValue>-300</minValue>             raw limits (negative -> signed)
+              <maxValue>1200</maxValue>
+              <factor>10</factor>                   value = raw / factor
+              <unit nr="0"> °C</unit>
+              <unitSymbol>UNIT_CELSIUS</unitSymbol> also ENUM, BITFELD, ...
+              <view id="0">
+                <name>T2</name><longName>Kessel</longName><shortName>..</shortName>
+                <options><option id="0">text</option>...</options>
+              </view>
+            </parameter>
 """
 
 from __future__ import annotations
 
-import re
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from os import PathLike
 from typing import IO
 
-_DOTTED = re.compile(r"^\s*(\d+)\.(\d+)\.(\d+)\s*$")
-
-_ALIASES: dict[str, tuple[str, ...]] = {
-    "module": ("module", "mod", "moduleid", "module_id"),
-    "instance": ("instance", "inst", "instanceid", "instance_id"),
-    "parameter": ("parameter", "para", "param", "parameterid", "parameter_id", "paraid"),
-    "name": ("name", "label", "text", "description"),
-    "factor": ("factor", "scale", "multiplier"),
-    "unit": ("unitsymbol", "unit_symbol", "unit"),
-    "min": ("min", "minimum", "minvalue"),
-    "max": ("max", "maximum", "maxvalue"),
-    "dotted": ("id", "key", "address", "number"),
-}
+from .protocol import s16
 
 
 @dataclass(frozen=True)
 class ParamDef:
+    """One parameter of the lexicon."""
+
+    node: int
     module: int
     instance: int
     parameter: int
+    symbol: str = ""
     name: str = ""
-    factor: float = 1.0
+    divisor: float = 1.0
     unit: str = ""
-    min: float | None = None
-    max: float | None = None
+    unit_symbol: str = ""
+    min: int | None = None
+    max: int | None = None
+    #: Enum values (ENUM) or bit texts (BITFELD), keyed by value / bit index.
+    options: dict[int, str] = field(default_factory=dict)
 
     @property
     def address(self) -> tuple[int, int, int]:
         return (self.module, self.instance, self.parameter)
 
-    def scale(self, raw: int, signed: bool = False) -> float:
-        from .protocol import s16
-        return (s16(raw) if signed else raw) * self.factor
+    @property
+    def signed(self) -> bool:
+        """Raw values are signed if the lower limit is negative."""
+        return self.min is not None and self.min < 0
+
+    @property
+    def multiplier(self) -> float:
+        """Factor to multiply the raw value with (1 / divisor)."""
+        return 1.0 / self.divisor if self.divisor else 1.0
+
+    @property
+    def is_bitfield(self) -> bool:
+        return self.unit_symbol.upper() == "BITFELD"
+
+    @property
+    def is_enum(self) -> bool:
+        return self.unit_symbol.upper() == "ENUM"
+
+    def scale(self, raw: int) -> float:
+        """Raw value -> physical value."""
+        return (s16(raw) if self.signed else raw) / (self.divisor or 1.0)
+
+    def describe(self, raw: int) -> str | list[str] | float:
+        """Text for enums, list of texts for bitfields, scaled value otherwise."""
+        if self.is_bitfield:
+            return [self.options.get(b, f"bit {b}") for b in range(32) if raw >> b & 1]
+        if self.is_enum and raw in self.options:
+            return self.options[raw]
+        return self.scale(raw)
 
 
-def _fields(el: ET.Element) -> dict[str, str]:
-    out: dict[str, str] = {}
-    for k, v in el.attrib.items():
-        out[_local(k).lower()] = v
-    for child in el:
-        if len(child) == 0 and child.text and child.text.strip():
-            out.setdefault(_local(child.tag).lower(), child.text.strip())
-    return out
+def _text(el: ET.Element | None, tag: str) -> str:
+    if el is None:
+        return ""
+    child = el.find(tag)
+    return (child.text or "").strip() if child is not None else ""
 
 
-def _local(tag: str) -> str:
-    return tag.rsplit("}", 1)[-1]
-
-
-def _pick(f: dict[str, str], what: str) -> str | None:
-    for alias in _ALIASES[what]:
-        if alias in f:
-            return f[alias]
-    return None
-
-
-def _num(s: str | None) -> float | None:
-    if s is None:
+def _int(s: str) -> int | None:
+    try:
+        return int(s)
+    except ValueError:
         return None
+
+
+def _float(s: str, default: float) -> float:
     try:
         return float(s.replace(",", "."))
     except ValueError:
+        return default
+
+
+def _param(node: int, module: int, instance: int, el: ET.Element) -> ParamDef | None:
+    pid = _int(el.get("id", ""))
+    if pid is None:
         return None
-
-
-def _int(s: str | None) -> int | None:
-    if s is None:
-        return None
-    try:
-        return int(s, 0)
-    except ValueError:
-        return None
-
-
-def _parse_element(el: ET.Element) -> ParamDef | None:
-    f = _fields(el)
-    mod, inst, par = (_int(_pick(f, k)) for k in ("module", "instance", "parameter"))
-    if None in (mod, inst, par):
-        dotted = _pick(f, "dotted")
-        m = _DOTTED.match(dotted) if dotted else None
-        if not m:
-            return None
-        mod, inst, par = (int(g) for g in m.groups())
-    factor = _num(_pick(f, "factor"))
+    view = el.find("view")
+    options: dict[int, str] = {}
+    if view is not None:
+        for opt in view.iterfind("options/option"):
+            oid = _int(opt.get("id", ""))
+            if oid is not None:
+                options[oid] = (opt.text or "").strip()
+    name = _text(view, "longName") or _text(view, "shortName") or _text(view, "name")
     return ParamDef(
-        module=mod, instance=inst, parameter=par,  # type: ignore[arg-type]
-        name=_pick(f, "name") or "",
-        factor=1.0 if factor is None else factor,
-        unit=_pick(f, "unit") or "",
-        min=_num(_pick(f, "min")),
-        max=_num(_pick(f, "max")),
+        node=node,
+        module=module,
+        instance=instance,
+        parameter=pid,
+        symbol=_text(el, "name"),
+        name=name or _text(el, "name"),
+        divisor=_float(_text(el, "factor"), 1.0) or 1.0,
+        unit=_text(el, "unit"),
+        unit_symbol=_text(el, "unitSymbol"),
+        min=_int(_text(el, "minValue")),
+        max=_int(_text(el, "maxValue")),
+        options=options,
     )
 
 
 class Lexicon(dict[tuple[int, int, int], ParamDef]):
-    """Mapping ``(module, instance, parameter) -> ParamDef``."""
+    """Mapping ``(module, instance, parameter) -> ParamDef`` for one node."""
 
     def by_module(self, module: int) -> list[ParamDef]:
         return sorted((d for d in self.values() if d.module == module), key=lambda d: d.address)
 
 
-def load_lexicon(source: str | PathLike[str] | IO[bytes]) -> Lexicon:
-    """Parse a ``para_export.xml`` file (path or binary file object)."""
+def load_lexicon(source: str | PathLike[str] | IO[bytes], node: int | None = None) -> Lexicon:
+    """Parse ``para_export.xml`` (path or binary file object).
+
+    Only parameters of ``node`` are loaded; by default the first node in the file.
+    """
     root = ET.parse(source).getroot()
     lex = Lexicon()
-    for el in root.iter():
-        d = _parse_element(el)
-        if d is not None:
-            lex.setdefault(d.address, d)
+    nodes = [root] if root.tag == "node" else root.findall("node")
+    for n in nodes:
+        nid = _int(n.get("id", ""))
+        if nid is None:
+            continue
+        if node is None:
+            node = nid
+        if nid != node:
+            continue
+        for m in n.findall("module"):
+            mid = _int(m.get("id", ""))
+            for i in m.findall("instance"):
+                iid = _int(i.get("id", ""))
+                if mid is None or iid is None:
+                    continue
+                for p in i.findall("parameter"):
+                    d = _param(nid, mid, iid, p)
+                    if d is not None:
+                        lex.setdefault(d.address, d)
     return lex

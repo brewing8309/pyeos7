@@ -176,7 +176,19 @@ with Gecan("192.0.2.24") as dev:
 
 The full parameter list (`para_export.xml`) is part of the vendor firmware
 package and is **not** bundled. If you have it, `load_lexicon(path)` maps
-`(module, instance, parameter)` to name, factor, unit and limits.
+`(module, instance, parameter)` to name, unit, limits, divisor and option texts:
+
+```python
+from pyeos7 import Gecan, load_lexicon
+
+lex = load_lexicon("para_export.xml")
+d = lex[(5, 0, 27)]                     # fault register ERROR1
+with Gecan("192.0.2.24") as dev:
+    print(d.name, d.describe(dev.get_para(23, *d.address)))   # list of active fault texts
+```
+
+`describe()` returns the text for enums, the texts of all set bits for bitfields
+and the scaled value (raw / divisor, signed if the minimum is negative) otherwise.
 
 ## Protocol
 

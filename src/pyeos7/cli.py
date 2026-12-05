@@ -78,7 +78,7 @@ def _read_rows(dev: Gecan, node: int, addrs: list[tuple[int, int, int]],
         if d is not None:
             row.update(name=d.name, unit=d.unit)
             if raw is not None:
-                row["value"] = d.scale(raw, signed=True)
+                row["value"] = d.describe(raw)
         rows.append(row)
         desc = f"  {d.name} = {row.get('value')} {d.unit}" if d is not None else ""
         shown = err if err else f"{raw} (s16 {s16(raw)})" if raw is not None else "-"
@@ -88,7 +88,7 @@ def _read_rows(dev: Gecan, node: int, addrs: list[tuple[int, int, int]],
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
-    lex = load_lexicon(args.lexicon) if args.lexicon else None
+    lex = load_lexicon(args.lexicon, node=args.node) if args.lexicon else None
     try:
         with Gecan(args.host, args.port, args.timeout) as dev:
             if args.cmd == "info":
