@@ -95,7 +95,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 data = {k: {"name": r.sensor.name, "value": r.value, "unit": r.sensor.unit,
                             "raw": r.raw} for k, r in rs.items()}
                 _out(args, data, [
-                    f"{r.sensor.name:<16} {'n/c' if r.value is None else r.value:>8} {r.sensor.unit}"
+                    f"{r.sensor.name:<20} {'n/c' if r.value is None else r.value:>8} {r.sensor.unit}"
                     for r in rs.values()])
             elif args.cmd == "get":
                 rows, lines = _read_rows(dev, args.node, args.addr, lex)

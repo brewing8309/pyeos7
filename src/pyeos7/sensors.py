@@ -45,14 +45,14 @@ class SensorDef:
 
 
 SENSORS: tuple[SensorDef, ...] = (
-    SensorDef("combustion_chamber", "Brennraum", 0, Kind.TEMPERATURE, "°C"),
-    SensorDef("boiler", "Kessel", 1, Kind.TEMPERATURE, "°C"),
-    SensorDef("chimney", "Schornstein", 2, Kind.TEMPERATURE, "°C"),
+    SensorDef("combustion_chamber", "Combustion chamber", 0, Kind.TEMPERATURE, "°C"),
+    SensorDef("boiler", "Boiler", 1, Kind.TEMPERATURE, "°C"),
+    SensorDef("chimney", "Chimney", 2, Kind.TEMPERATURE, "°C"),
     SensorDef("t4", "T4", 3, Kind.TEMPERATURE, "°C"),
-    SensorDef("room", "Raum (PELL_T5)", 4, Kind.TEMPERATURE, "°C"),
+    SensorDef("room", "Room (T5)", 4, Kind.TEMPERATURE, "°C"),
     SensorDef("t6", "T6", 5, Kind.TEMPERATURE, "°C"),
     SensorDef("t7", "T7", 6, Kind.TEMPERATURE, "°C"),
-    SensorDef("battery_voltage", "VBAT", 16, Kind.VOLTAGE, "V", signed=False),
+    SensorDef("battery_voltage", "Battery voltage", 16, Kind.VOLTAGE, "V", signed=False),
     SensorDef("tkty", "TKTY", 17, Kind.TEMPERATURE, "°C"),
     SensorDef("prozk2", "PROZK2", 18, Kind.PERCENT, "%", factor=1.0),
 )
