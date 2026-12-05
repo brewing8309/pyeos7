@@ -9,10 +9,18 @@ Unofficial, **read-only** Python client for the local Ethernet interface
 
 ## Why
 
-With current firmware, the EOS 7 communicates only via the vendor cloud
-(myBRUNNER); there is no official local interface for your own data anymore.
-This library lets you read your own controller's data directly over your local
-network — no cloud involved.
+Brunner is moving the EOS 7 to cloud-only access (myBRUNNER). This library lets
+you read your own controller's data directly over your local network — no cloud
+involved — as long as the firmware still provides the local interface.
+
+## Firmware compatibility
+
+| Firmware | Local access |
+|---|---|
+| Brunner_rel_Anlage-2.6.61 (build 8562, libgecan-1.3) | ✅ tested |
+| Release 7.125 (September 2026) and later | ❌ according to the release notes, local access is no longer supported (switch to myBRUNNER online access) |
+
+**If you want to keep local access, do not update to 7.125 or later.**
 
 ## ⚠️ Safety: read-only by design
 
@@ -126,8 +134,7 @@ with Gecan("192.0.2.24") as dev:
 
 ## Known limitations
 
-- Tested with one EOS 7 (libgecan-1.3, node 23) only; other firmware versions
-  may differ.
+- Tested with one EOS 7 (firmware 2.6.61, libgecan-1.3, node 23) only.
 - Probe assignment (T4/T6/T7, room) varies per installation.
 - Scaling of PROZK2 is not verified.
 
