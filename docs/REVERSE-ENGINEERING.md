@@ -1,5 +1,7 @@
 # Reverse engineering the Brunner EOS 7 (gecan protocol)
 
+🇩🇪 [Deutsche Fassung](REVERSE-ENGINEERING.de.md)
+
 This document describes, from start to finish, how local read access to the
 Brunner **EOS 7** combustion controller was worked out: the starting point, the
 approach, the reconstructed **gecan** TCP-RPC protocol, the controller's data

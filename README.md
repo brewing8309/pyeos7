@@ -211,6 +211,7 @@ TCP port 5434. Request and response frames:
 - [Reverse engineering & protocol details](docs/REVERSE-ENGINEERING.md) — how the
   gecan protocol was reconstructed, data model, addresses, value interpretation and
   the structure of `para_export.xml`.
+  German version: [REVERSE-ENGINEERING.de.md](docs/REVERSE-ENGINEERING.de.md).
 
 ## Development
 
