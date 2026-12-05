@@ -1,0 +1,85 @@
+import unittest
+from datetime import datetime, timezone
+
+from pyeos7 import Gecan, protocol as p, read_sensors
+from pyeos7.exceptions import AuthError, ChecksumError
+from pyeos7.sensors import SENSORS_BY_KEY
+
+from fake_server import FakeGecan
+
+
+class ClientTests(unittest.TestCase):
+    def test_handshake_and_read(self):
+        srv = FakeGecan({(23, 3, 0, 0): 880, (23, 3, 0, 2): 13500, (23, 3, 0, 16): 31})
+        try:
+            with Gecan("127.0.0.1", srv.port, timeout=2) as dev:
+                self.assertEqual(dev.version, "libgecan-1.3")
+                self.assertEqual(dev.level, 1)
+                self.assertEqual(dev.online_nodes(), [23])
+                self.assertEqual(dev.node_system_type(23), 20)
+                r = read_sensors(dev)
+            self.assertEqual(r["combustion_chamber"].value, 88.0)
+            self.assertIsNone(r["chimney"].value)
+            self.assertEqual(r["battery_voltage"].value, 3.1)
+            login = [pl for rpc, pl in srv.received if rpc == p.RPC_LOGIN][0]
+            self.assertEqual(len(login), 41)
+            self.assertEqual(login[-1], 0)
+        finally:
+            srv.close()
+
+    def test_login_uses_given_hour(self):
+        srv = FakeGecan()
+        try:
+            dev = Gecan("127.0.0.1", srv.port, timeout=2)
+            dev.connect()
+            when = datetime(2026, 12, 5, 14, 5, tzinfo=timezone.utc)
+            dev.login(when)
+            dev.close()
+            self.assertEqual(srv.received[-1][1], p.login_payload(p.make_key(when=when)))
+        finally:
+            srv.close()
+
+    def test_bad_version_rejected(self):
+        srv = FakeGecan(version=b"other-2\x00")
+        try:
+            with self.assertRaises(AuthError):
+                with Gecan("127.0.0.1", srv.port, timeout=2):
+                    pass
+        finally:
+            srv.close()
+
+    def test_login_level_zero_rejected(self):
+        srv = FakeGecan(level=0)
+        try:
+            with self.assertRaises(AuthError):
+                with Gecan("127.0.0.1", srv.port, timeout=2):
+                    pass
+        finally:
+            srv.close()
+
+    def test_corrupt_response(self):
+        srv = FakeGecan(corrupt=True)
+        try:
+            dev = Gecan("127.0.0.1", srv.port, timeout=2)
+            dev.connect()
+            with self.assertRaises(ChecksumError):
+                dev.get_version()
+            dev.close()
+        finally:
+            srv.close()
+
+
+class SensorTests(unittest.TestCase):
+    def test_negative_temperature(self):
+        self.assertEqual(SENSORS_BY_KEY["boiler"].convert(0xFFFFFF9C), -10.0)
+
+    def test_sentinel(self):
+        self.assertIsNone(SENSORS_BY_KEY["room"].convert(13500))
+        self.assertEqual(SENSORS_BY_KEY["room"].convert(0), 0.0)
+
+    def test_percent(self):
+        self.assertEqual(SENSORS_BY_KEY["prozk2"].convert(42), 42.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

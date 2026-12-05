@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyeos7"
+version = "0.1.0"
+description = "Unofficial read-only client for the local gecan protocol of Brunner EOS 7 stove controllers"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "pyeos7 contributors" }]
+keywords = ["brunner", "eos7", "gecan", "stove", "home-assistant"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Home Automation",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.scripts]
+pyeos7 = "pyeos7.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pyeos7 = ["py.typed"]
+
+[project.urls]
+Homepage = "https://github.com/brewing8309/pyeos7"
+Issues = "https://github.com/brewing8309/pyeos7/issues"
