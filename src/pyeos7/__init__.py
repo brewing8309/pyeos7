@@ -15,16 +15,21 @@ from .sensors import (
     PROBE_FUNCTIONS,
     SENSORS,
     SENSORS_BY_KEY,
+    STATUS_LABELS,
     Reading,
     SensorDef,
+    Status,
+    active_bits,
+    enum_from_raw,
     phase_from_raw,
     probe_function_from_raw,
     read_phase,
     read_probe_functions,
     read_sensors,
+    read_status,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "AuthError", "ChecksumError", "EOS7_NODE", "Eos7Error", "Gecan", "Lexicon",
@@ -32,4 +37,5 @@ __all__ = [
     "PHASES", "PHASE_LABELS", "PROBE_FUNCTIONS", "PROBE_FUNCTION_LABELS",
     "load_lexicon", "phase_from_raw", "probe_function_from_raw", "read_phase",
     "read_probe_functions", "read_sensors", "s16",
+    "STATUS_LABELS", "Status", "active_bits", "enum_from_raw", "read_status",
 ]

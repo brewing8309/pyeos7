@@ -98,6 +98,23 @@ with Gecan("192.0.2.24") as dev:
 | Function of T4 | 5.0.14 | unused, buffer bottom, buffer middle |
 | Function of T6 | 5.0.15 | unused, room, buffer top, buffer middle, buffer bottom |
 | Function of T7 | 5.0.16 | unused, outdoor, buffer top, buffer middle, buffer bottom |
+
+## Status values
+
+`read_status(dev)` returns phase, system status, settings, air flap setpoints and
+active fault/notice bits in one call:
+
+| Value | Address | Meaning |
+|---|---|---|
+| System status | 1.0.9 | ok, sensor fault, emergency program, stop, corrosion protection |
+| Air flap K1 / K2 setpoint | 4.0.4 / 4.0.5 | % (primary / secondary air) |
+| Wood type | 6.0.13 | softwood, mixed wood, hardwood |
+| Season | 6.0.21 | winter, summer |
+| Faults | 5.0.27 – 5.0.30 | bitfields; set bits = active faults |
+| Notices | 5.0.21 – 5.0.24 | bitfields; set bits = active notices / pop-ups |
+
+The texts of the individual fault and notice bits are part of the vendor's
+`para_export.xml` and are not included.
 A disconnected temperature probe reports raw `13500` (1350.0 °C); pyeos7 returns `None`.
 
 ## Reading other parameters

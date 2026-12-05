@@ -16,7 +16,8 @@ from .sensors import (
     EOS7_NODE,
     PHASE_LABELS,
     PROBE_FUNCTION_LABELS,
-    read_phase,
+    STATUS_LABELS,
+    read_status,
     read_probe_functions,
     read_sensors,
 )
@@ -100,18 +101,34 @@ def main(argv: Sequence[str] | None = None) -> int:
             elif args.cmd == "sensors":
                 rs = read_sensors(dev, args.node)
                 funcs = read_probe_functions(dev, args.node)
-                phase = read_phase(dev, args.node)
+                st = read_status(dev, args.node)
+                phase = st.phase
 
                 def _name(key: str, name: str) -> str:
                     f = funcs.get(key)
                     return f"{name} ({PROBE_FUNCTION_LABELS[f]})" if f else name
 
-                data: dict[str, object] = {"phase": phase}
+                data: dict[str, object] = {
+                    "phase": phase, "system_status": st.system_status,
+                    "wood_type": st.wood_type, "season": st.season,
+                    "air_flap_k1_setpoint": st.air_flap_k1_setpoint,
+                    "air_flap_k2_setpoint": st.air_flap_k2_setpoint,
+                    "faults": st.faults, "notices": st.notices}
                 data.update({k: {"name": _name(k, r.sensor.name), "value": r.value,
                                  "unit": r.sensor.unit, "raw": r.raw,
                                  **({"function": funcs[k]} if k in funcs else {})}
                              for k, r in rs.items()})
-                lines = [f"{'Phase':<28} {PHASE_LABELS.get(phase or '', '?')}"]
+                def _lbl(k: str | None) -> str:
+                    return STATUS_LABELS.get(k or "", "?")
+
+                lines = [f"{'Phase':<28} {PHASE_LABELS.get(phase or '', '?')}",
+                         f"{'System status':<28} {_lbl(st.system_status)}",
+                         f"{'Faults':<28} {st.faults or 'none'}",
+                         f"{'Notices':<28} {st.notices or 'none'}",
+                         f"{'Air flap K1 setpoint':<28} {st.air_flap_k1_setpoint:>8} %",
+                         f"{'Air flap K2 setpoint':<28} {st.air_flap_k2_setpoint:>8} %",
+                         f"{'Wood type':<28} {_lbl(st.wood_type)}",
+                         f"{'Season':<28} {_lbl(st.season)}"]
                 lines += [f"{_name(k, r.sensor.name):<28} "
                           f"{'n/c' if r.value is None else r.value:>8} {r.sensor.unit}"
                           for k, r in rs.items()]

@@ -89,6 +89,32 @@ class PhaseProbeTests(unittest.TestCase):
         self.assertEqual(probe_function_from_raw("t7", 1), "outdoor")
 
 
+class StatusTests(unittest.TestCase):
+    def test_read_status(self):
+        from pyeos7 import read_status
+        srv = FakeGecan({(23, 5, 0, 20): 3, (23, 1, 0, 9): 2, (23, 6, 0, 13): 2,
+                         (23, 6, 0, 21): 1, (23, 4, 0, 4): 40, (23, 4, 0, 5): 100,
+                         (23, 5, 0, 27): 0b101, (23, 5, 0, 22): 1 << 13})
+        try:
+            with Gecan("127.0.0.1", srv.port, timeout=2) as dev:
+                st = read_status(dev)
+        finally:
+            srv.close()
+        self.assertEqual((st.phase, st.system_status, st.wood_type, st.season),
+                         ("stage_2_burning", "emergency_program", "hardwood", "summer"))
+        self.assertEqual((st.air_flap_k1_setpoint, st.air_flap_k2_setpoint), (40, 100))
+        self.assertEqual(st.faults, {"5.0.27": [0, 2]})
+        self.assertEqual(st.notices, {"5.0.22": [13]})
+        self.assertTrue(st.fault_active and st.notice_active)
+
+    def test_helpers(self):
+        from pyeos7 import active_bits, enum_from_raw
+        from pyeos7.sensors import SYSTEM_STATUS
+        self.assertEqual(active_bits(0x80000001), [0, 31])
+        self.assertEqual(enum_from_raw(SYSTEM_STATUS, 3), "sensor_fault")
+        self.assertIsNone(enum_from_raw(SYSTEM_STATUS, 6))
+
+
 class SensorTests(unittest.TestCase):
     def test_negative_temperature(self):
         self.assertEqual(SENSORS_BY_KEY["boiler"].convert(0xFFFFFF9C), -10.0)

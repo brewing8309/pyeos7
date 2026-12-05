@@ -166,3 +166,103 @@ def read_probe_functions(dev: "Gecan", node: int = EOS7_NODE) -> dict[str, str |
         probe: probe_function_from_raw(probe, dev.get_para(node, *addr))
         for probe, addr in PROBE_FUNCTION_ADDRESS.items()
     }
+
+
+# -- status values ------------------------------------------------------------
+
+#: Air flap setpoints in % (module, instance, parameter).
+AIR_FLAP_K1_SETPOINT_ADDRESS = (4, 0, 4)
+AIR_FLAP_K2_SETPOINT_ADDRESS = (4, 0, 5)
+
+#: System status (1.0.9). Index = raw value; 1 and 3 both mean "sensor fault".
+SYSTEM_STATUS_ADDRESS = (1, 0, 9)
+SYSTEM_STATUS: tuple[str, ...] = (
+    "ok",
+    "sensor_fault",
+    "emergency_program",
+    "sensor_fault",
+    "stop",
+    "corrosion_protection",
+)
+
+#: Wood type setting (6.0.13).
+WOOD_TYPE_ADDRESS = (6, 0, 13)
+WOOD_TYPES: tuple[str, ...] = ("softwood", "mixed_wood", "hardwood")
+
+#: Summer/winter mode (6.0.21).
+SEASON_ADDRESS = (6, 0, 21)
+SEASONS: tuple[str, ...] = ("winter", "summer")
+
+#: Fault bitfields ERROR1..ERROR4 and notice/popup bitfields.
+FAULT_ADDRESSES: tuple[tuple[int, int, int], ...] = ((5, 0, 27), (5, 0, 28), (5, 0, 29), (5, 0, 30))
+NOTICE_ADDRESSES: tuple[tuple[int, int, int], ...] = ((5, 0, 21), (5, 0, 22), (5, 0, 23), (5, 0, 24))
+
+#: English labels for the enum values above.
+STATUS_LABELS: dict[str, str] = {
+    "ok": "OK",
+    "sensor_fault": "Sensor fault",
+    "emergency_program": "Emergency program",
+    "stop": "Stop",
+    "corrosion_protection": "Corrosion protection",
+    "softwood": "Softwood",
+    "mixed_wood": "Mixed wood",
+    "hardwood": "Hardwood",
+    "winter": "Winter",
+    "summer": "Summer",
+}
+
+
+def enum_from_raw(values: tuple[str, ...], raw: int) -> str | None:
+    """Key for ``raw`` in an enum table, ``None`` if out of range."""
+    return values[raw] if 0 <= raw < len(values) else None
+
+
+def active_bits(raw: int) -> list[int]:
+    """Indices of the set bits of a 32-bit bitfield."""
+    return [b for b in range(32) if raw >> b & 1]
+
+
+@dataclass(frozen=True)
+class Status:
+    """Snapshot of the controller's status values."""
+
+    phase: str | None
+    system_status: str | None
+    wood_type: str | None
+    season: str | None
+    air_flap_k1_setpoint: int
+    air_flap_k2_setpoint: int
+    #: ``{"5.0.27": [0, 2], ...}`` — set bits per fault register (empty if none)
+    faults: dict[str, list[int]]
+    notices: dict[str, list[int]]
+
+    @property
+    def fault_active(self) -> bool:
+        return any(self.faults.values())
+
+    @property
+    def notice_active(self) -> bool:
+        return any(self.notices.values())
+
+
+def _bits(dev: "Gecan", node: int, addrs: tuple[tuple[int, int, int], ...]) -> dict[str, list[int]]:
+    out: dict[str, list[int]] = {}
+    for m, i, p in addrs:
+        bits = active_bits(dev.get_para(node, m, i, p))
+        if bits:
+            out[f"{m}.{i}.{p}"] = bits
+    return out
+
+
+def read_status(dev: "Gecan", node: int = EOS7_NODE) -> Status:
+    """Read phase, system status, settings, air flap setpoints and fault/notice bits."""
+    return Status(
+        phase=read_phase(dev, node),
+        system_status=enum_from_raw(SYSTEM_STATUS, dev.get_para(node, *SYSTEM_STATUS_ADDRESS)),
+        wood_type=enum_from_raw(WOOD_TYPES, dev.get_para(node, *WOOD_TYPE_ADDRESS)),
+        season=enum_from_raw(SEASONS, dev.get_para(node, *SEASON_ADDRESS)),
+        air_flap_k1_setpoint=dev.get_para(node, *AIR_FLAP_K1_SETPOINT_ADDRESS),
+        air_flap_k2_setpoint=dev.get_para(node, *AIR_FLAP_K2_SETPOINT_ADDRESS),
+        faults=_bits(dev, node, FAULT_ADDRESSES),
+        notices=_bits(dev, node, NOTICE_ADDRESSES),
+    )
