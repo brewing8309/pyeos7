@@ -69,6 +69,26 @@ class ClientTests(unittest.TestCase):
             srv.close()
 
 
+class PhaseProbeTests(unittest.TestCase):
+    def test_phase_and_probes(self):
+        from pyeos7 import read_phase, read_probe_functions
+        srv = FakeGecan({(23, 5, 0, 20): 2, (23, 5, 0, 14): 1, (23, 5, 0, 15): 3,
+                         (23, 5, 0, 16): 0})
+        try:
+            with Gecan("127.0.0.1", srv.port, timeout=2) as dev:
+                self.assertEqual(read_phase(dev), "stage_1_heating_up")
+                self.assertEqual(read_probe_functions(dev),
+                                 {"t4": "buffer_bottom", "t6": "buffer_middle", "t7": "unused"})
+        finally:
+            srv.close()
+
+    def test_unknown_values(self):
+        from pyeos7 import phase_from_raw, probe_function_from_raw
+        self.assertIsNone(phase_from_raw(99))
+        self.assertIsNone(probe_function_from_raw("t4", 3))
+        self.assertEqual(probe_function_from_raw("t7", 1), "outdoor")
+
+
 class SensorTests(unittest.TestCase):
     def test_negative_temperature(self):
         self.assertEqual(SENSORS_BY_KEY["boiler"].convert(0xFFFFFF9C), -10.0)

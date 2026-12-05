@@ -9,17 +9,27 @@ from .lexicon import Lexicon, ParamDef, load_lexicon
 from .protocol import s16
 from .sensors import (
     EOS7_NODE,
+    PHASE_LABELS,
+    PHASES,
+    PROBE_FUNCTION_LABELS,
+    PROBE_FUNCTIONS,
     SENSORS,
     SENSORS_BY_KEY,
     Reading,
     SensorDef,
+    phase_from_raw,
+    probe_function_from_raw,
+    read_phase,
+    read_probe_functions,
     read_sensors,
 )
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 __all__ = [
     "AuthError", "ChecksumError", "EOS7_NODE", "Eos7Error", "Gecan", "Lexicon",
     "ParamDef", "ProtocolError", "Reading", "SENSORS", "SENSORS_BY_KEY", "SensorDef",
-    "load_lexicon", "read_sensors", "s16",
+    "PHASES", "PHASE_LABELS", "PROBE_FUNCTIONS", "PROBE_FUNCTION_LABELS",
+    "load_lexicon", "phase_from_raw", "probe_function_from_raw", "read_phase",
+    "read_probe_functions", "read_sensors", "s16",
 ]

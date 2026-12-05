@@ -12,7 +12,14 @@ from .client import Gecan
 from .exceptions import Eos7Error
 from .lexicon import Lexicon, load_lexicon
 from .protocol import DEFAULT_PORT, s16
-from .sensors import EOS7_NODE, read_sensors
+from .sensors import (
+    EOS7_NODE,
+    PHASE_LABELS,
+    PROBE_FUNCTION_LABELS,
+    read_phase,
+    read_probe_functions,
+    read_sensors,
+)
 
 
 def _parse_addr(s: str) -> tuple[int, int, int]:
@@ -92,11 +99,23 @@ def main(argv: Sequence[str] | None = None) -> int:
                                   "nodes:   " + ", ".join(f"{n} (type {t})" for n, t in types.items())])
             elif args.cmd == "sensors":
                 rs = read_sensors(dev, args.node)
-                data = {k: {"name": r.sensor.name, "value": r.value, "unit": r.sensor.unit,
-                            "raw": r.raw} for k, r in rs.items()}
-                _out(args, data, [
-                    f"{r.sensor.name:<20} {'n/c' if r.value is None else r.value:>8} {r.sensor.unit}"
-                    for r in rs.values()])
+                funcs = read_probe_functions(dev, args.node)
+                phase = read_phase(dev, args.node)
+
+                def _name(key: str, name: str) -> str:
+                    f = funcs.get(key)
+                    return f"{name} ({PROBE_FUNCTION_LABELS[f]})" if f else name
+
+                data: dict[str, object] = {"phase": phase}
+                data.update({k: {"name": _name(k, r.sensor.name), "value": r.value,
+                                 "unit": r.sensor.unit, "raw": r.raw,
+                                 **({"function": funcs[k]} if k in funcs else {})}
+                             for k, r in rs.items()})
+                lines = [f"{'Phase':<28} {PHASE_LABELS.get(phase or '', '?')}"]
+                lines += [f"{_name(k, r.sensor.name):<28} "
+                          f"{'n/c' if r.value is None else r.value:>8} {r.sensor.unit}"
+                          for k, r in rs.items()]
+                _out(args, data, lines)
             elif args.cmd == "get":
                 rows, lines = _read_rows(dev, args.node, args.addr, lex)
                 _out(args, rows, lines)

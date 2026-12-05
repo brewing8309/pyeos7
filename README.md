@@ -75,10 +75,29 @@ pyeos7 --host 192.0.2.24 --lexicon para_export.xml dump --module 5
 | 5 | `t6` | T6 | T6 | s16 / 10 °C |
 | 6 | `t7` | T7 | T7 | s16 / 10 °C |
 | 16 | `battery_voltage` | Battery voltage | VBAT | raw / 10 V |
-| 17 | `tkty` | TKTY | TKTY | s16 / 10 °C |
-| 18 | `prozk2` | PROZK2 | PROZK2 | % (factor unverified) |
+| 17 | `tkty` | Board temperature | T_Kty (control board) | s16 / 10 °C |
+| 18 | `prozk2` | Air flap K2 position | PROZK2 (secondary air, actual) | % |
 
-Which probe is wired to T4/T6/T7 depends on the installation.
+T4, T6 and T7 are configurable probes; what they measure is set in the
+controller (see below).
+
+## Combustion phase and probe functions
+
+```python
+from pyeos7 import Gecan, read_phase, read_probe_functions, PHASE_LABELS
+
+with Gecan("192.0.2.24") as dev:
+    phase = read_phase(dev)              # e.g. "stage_1_heating_up"
+    print(PHASE_LABELS[phase])           # "Stage 1 - Heating up"
+    print(read_probe_functions(dev))     # {"t4": "buffer_bottom", "t6": "buffer_middle", "t7": "buffer_top"}
+```
+
+| Value | Address | Meaning |
+|---|---|---|
+| Combustion phase | 5.0.20 | none, door open, stage 1 heating up … stage 5 embers, idle, ignition, burning, burn-out, pellet finished |
+| Function of T4 | 5.0.14 | unused, buffer bottom, buffer middle |
+| Function of T6 | 5.0.15 | unused, room, buffer top, buffer middle, buffer bottom |
+| Function of T7 | 5.0.16 | unused, outdoor, buffer top, buffer middle, buffer bottom |
 A disconnected temperature probe reports raw `13500` (1350.0 °C); pyeos7 returns `None`.
 
 ## Reading other parameters
@@ -135,8 +154,6 @@ with Gecan("192.0.2.24") as dev:
 ## Known limitations
 
 - Tested with one EOS 7 (firmware 2.6.61, libgecan-1.3, node 23) only.
-- Probe assignment (T4/T6/T7, room) varies per installation.
-- Scaling of PROZK2 is not verified.
 
 ## Parameter lexicon
 
