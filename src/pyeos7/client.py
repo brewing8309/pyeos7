@@ -15,7 +15,7 @@ class Gecan:
 
     Usage::
 
-        with Gecan("10.10.1.24") as dev:   # connects + handshake + login
+        with Gecan("192.0.2.24") as dev:   # connects + handshake + login
             raw = dev.get_para(23, 3, 0, 1)
 
     Only read RPCs are implemented on purpose: the controller drives real

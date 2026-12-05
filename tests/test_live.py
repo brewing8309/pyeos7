@@ -1,4 +1,4 @@
-"""Live smoke test. Runs only if PYEOS7_HOST is set, e.g. PYEOS7_HOST=10.10.1.24."""
+"""Live smoke test. Runs only if PYEOS7_HOST is set, e.g. PYEOS7_HOST=192.0.2.24."""
 
 import os
 import unittest
